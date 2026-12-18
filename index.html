@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>PCM STORE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+ :root{--fondo:#121212;--panel:#1A1A1A;--campo:#0d0d0d;--borde:rgba(255,255,255,.12);--morado:#6750C8;--celeste:#56C1E2;--rosado:#CB3D7D;--texto:#fff;--mut:#B3B3B3;--ok:#4ADE80;--err:#FF6B6B;color-scheme:dark}
+ *{box-sizing:border-box}
+ body{font-family:Inter,Arial,sans-serif;margin:0;padding:16px;color:var(--texto);background:var(--fondo);max-width:640px;margin:0 auto}
+ a{color:var(--celeste)}
+ .marca{font-family:Montserrat,sans-serif;font-weight:700;font-size:22px;letter-spacing:.5px;background:linear-gradient(90deg,var(--celeste),var(--morado),#FB6B49,#FE974A);-webkit-background-clip:text;background-clip:text;color:transparent}
+ h1{font-family:Montserrat,sans-serif;font-size:20px;margin:14px 0 4px}
+ .mut{color:var(--mut);font-size:13px}
+ .sec{background:var(--panel);border:1px solid var(--borde);border-radius:12px;padding:14px;margin-top:14px}
+ button,.btn{display:inline-block;padding:11px 16px;background:var(--morado);color:#fff;border:0;border-radius:8px;font:500 15px Inter,sans-serif;cursor:pointer;text-decoration:none;text-align:center}
+ button.sec2{background:transparent;border:1px solid var(--borde)}
+ button.peligro{background:transparent;border:1px solid var(--rosado);color:#f6a}
+ button.chico{padding:6px 10px;font-size:13px}
+ button:disabled{opacity:.45}
+ input{width:100%;padding:10px;font:15px Inter,sans-serif;color:var(--texto);background:var(--campo);border:1px solid var(--borde);border-radius:8px;margin:4px 0 10px}
+ label{font-size:13px;color:var(--mut)}
+ .arch{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--borde)}
+ .arch:first-child{border-top:0}
+ .ico{width:56px;height:56px;border-radius:8px;background:#222;display:flex;align-items:center;justify-content:center;font-size:22px;flex:none;overflow:hidden}
+ .ico img{width:100%;height:100%;object-fit:cover}
+ .arch .nom{flex:1;min-width:0;word-break:break-all;font-size:14px}
+ .acc{display:flex;gap:6px;flex-wrap:wrap}
+ .ok{color:var(--ok)}.err{color:var(--err)}
+ .zona{border:2px dashed var(--borde);border-radius:12px;padding:22px;text-align:center;cursor:pointer}
+ .zona.on{border-color:var(--celeste);background:rgba(86,193,226,.06)}
+ .cupo{font-family:Montserrat,sans-serif;font-size:15px}
+ .barra{height:6px;background:rgba(255,255,255,.1);border-radius:3px;overflow:hidden;margin-top:6px}.barra>div{height:100%;background:linear-gradient(90deg,var(--celeste),var(--morado));transition:width .3s}
+</style>
+<style>
+ body{padding:16px}
+ .slot{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--borde);border-radius:12px;margin-top:10px;background:var(--panel)}
+ .slot.vacio{border-style:dashed}
+ .num{width:38px;height:38px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font:700 17px Montserrat,sans-serif;background:rgba(255,255,255,.07);color:var(--mut)}
+ .slot.lleno .num{background:linear-gradient(135deg,var(--celeste),var(--morado));color:#fff}
+ .slot .ico{width:52px;height:52px}
+ .slot .nom{flex:1;min-width:0;word-break:break-all;font-size:14px}
+ .slot .acc{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+ .slot.subiendo{opacity:.6;pointer-events:none}
+ a.btn.chico{padding:6px 10px;font-size:13px;background:transparent;border:1px solid var(--borde)}
+ .visor .arch{text-decoration:none;color:inherit}
+ .visor .ico{width:72px;height:72px}
+ .cargando{color:var(--mut);margin-top:24px}
+ footer{margin:28px 0 8px;text-align:center;font-size:12px;color:var(--mut)}
+ footer a{color:var(--mut)}
+</style>
+</head>
+<body>
+ <div class="marca">PCM STORE</div>
+ <div id="app"><div class="cargando">Cargando…</div></div>
+ <footer><a href="https://www.pcmstore.cl">www.pcmstore.cl</a></footer>
+ <input type="file" id="sel" accept="application/pdf,image/jpeg,.pdf,.jpg,.jpeg" hidden>
+
+<script>
+// URL de la App web de Apps Script (la misma que usa el panel).
+var API = 'https://script.google.com/macros/s/AKfycbw0EZpPa85uN55gIHxGXHxFSxu5jZ92m1Borm30-t3z-ELbaP0KsShlUGwvfYVk_4dteg/exec';
+
+var q = new URLSearchParams(location.search);
+var TOK = q.get('s'), VIS = q.get('v');
+var MAX = 5, MAXMB = 10, archivos = [], ocupado = false, slotActual = 0;
+
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function msg(t,c){var m=$('msg'); if(!m) return; m.className=c||'mut'; m.textContent=t}
+function error(t){ $('app').innerHTML = '<div class="sec"><div class="err">'+esc(t)+'</div></div>'; }
+
+async function llamar(params, cuerpo){
+  var r = cuerpo
+    ? await fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(cuerpo), redirect:'follow'})
+    : await fetch(API + '?' + new URLSearchParams(params), {redirect:'follow'});
+  var d = await r.json();
+  if (!d.ok) throw new Error(d.error || 'Error');
+  return d;
+}
+
+/* ---------- visor (NFC, solo lectura) ---------- */
+async function visor(){
+  try {
+    var d = await llamar({api:'visor', v:VIS});
+    var h = '<h1>'+esc(d.nombre)+'</h1><div class="mut">'+d.archivos.length+' archivo(s) · solo lectura</div><div class="sec visor">';
+    if (!d.archivos.length) h += '<div class="mut">Todavía no hay archivos.</div>';
+    d.archivos.forEach(function(a){
+      var pdf = a.tipo === 'application/pdf';
+      h += '<a class="arch" href="'+a.ver+'" target="_blank" rel="noopener"><div class="ico">' +
+        (pdf ? '📄' : '<img src="'+a.mini+'" alt="" onerror="this.parentNode.textContent=\'🖼️\'">') +
+        '</div><div class="nom"><b>Archivo '+a.n+'</b> · '+esc(a.nombre)+'<div class="mut">Tocar para abrir</div></div></a>';
+    });
+    $('app').innerHTML = h + '</div>';
+  } catch(e){ error(e.message); }
+}
+
+/* ---------- página del cliente (subir / gestionar) ---------- */
+async function cliente(){
+  try {
+    var d = await llamar({api:'cliente', s:TOK});
+    MAX = d.max; MAXMB = d.maxMb;
+    $('app').innerHTML =
+      '<h1>Hola '+esc(d.nombre)+' 👋</h1>' +
+      '<div class="mut">Tienes '+MAX+' espacios. Sube un archivo PDF o JPG en cada uno (máx. '+MAXMB+' MB). Puedes volver a este link cuando quieras para cambiarlos.</div>' +
+      '<div class="sec"><div class="cupo" id="cupo"></div><div class="barra"><div id="barra" style="width:0"></div></div></div>' +
+      '<div id="slots"></div><div id="msg" class="mut" style="margin-top:10px"></div>';
+    pintar(d.archivos);
+  } catch(e){ error(e.message); }
+}
+
+function pintar(lista){
+  archivos = lista;
+  var porN = {}; lista.forEach(function(a){ porN[a.n] = a; });
+  var n = lista.filter(function(a){return a.n>=1&&a.n<=MAX}).length;
+  $('cupo').textContent = n + ' de ' + MAX + ' archivos subidos';
+  $('barra').style.width = (100*n/MAX) + '%';
+  var h = '';
+  for (var i=1;i<=MAX;i++){
+    var a = porN[i];
+    if (a) {
+      var pdf = a.tipo === 'application/pdf';
+      h += '<div class="slot lleno" id="s'+i+'"><div class="num">'+i+'</div>' +
+        '<div class="ico">' + (pdf ? '📄' : '<img src="'+a.mini+'" alt="" onerror="this.parentNode.textContent=\'🖼️\'">') + '</div>' +
+        '<div class="nom">' + esc(a.nombre) + '<div class="mut">' + a.kb + ' KB</div></div>' +
+        '<div class="acc"><a class="btn chico" href="'+a.ver+'" target="_blank" rel="noopener">Ver</a>' +
+        '<button class="chico sec2" onclick="elegir('+i+')">Cambiar</button>' +
+        '<button class="chico peligro" onclick="borrar('+i+')">Borrar</button></div></div>';
+    } else {
+      h += '<div class="slot vacio" id="s'+i+'"><div class="num">'+i+'</div>' +
+        '<div class="nom mut">Espacio '+i+' libre</div>' +
+        '<div class="acc"><button class="chico" onclick="elegir('+i+')">📤 Subir archivo</button></div></div>';
+    }
+  }
+  $('slots').innerHTML = h;
+}
+
+function leer(f){return new Promise(function(ok,ko){var r=new FileReader();r.onload=function(){ok(String(r.result).split(',')[1])};r.onerror=ko;r.readAsDataURL(f)})}
+function tipoDe(f){var t=(f.type||'').toLowerCase(); if(t) return t; return /\.pdf$/i.test(f.name)?'application/pdf':'image/jpeg'}
+function elegir(i){ if (ocupado) return; slotActual = i; $('sel').value=''; $('sel').click(); }
+
+async function subir(f, i){
+  var t=(f.type||'').toLowerCase(), okTipo = t==='application/pdf'||t==='image/jpeg'||/\.(pdf|jpe?g)$/i.test(f.name);
+  if (!okTipo) return msg(f.name+': solo se aceptan PDF o JPG.','err');
+  if (f.size > MAXMB*1024*1024) return msg(f.name+': pasa de '+MAXMB+' MB.','err');
+  ocupado = true; $('s'+i).classList.add('subiendo');
+  msg('Subiendo '+f.name+' al espacio '+i+'…');
+  try {
+    var b64 = await leer(f);
+    var d = await llamar(null, {api:'subir', s:TOK, n:i, nombre:f.name, tipo:tipoDe(f), base64:b64});
+    pintar(d.archivos); msg('✔ Archivo '+i+' guardado.','ok');
+  } catch(e){ msg(e.message,'err'); var s=$('s'+i); if(s) s.classList.remove('subiendo'); }
+  ocupado = false;
+}
+
+async function borrar(i){
+  var a = archivos.filter(function(x){return x.n===i})[0];
+  if (!a || ocupado || !confirm('¿Borrar el archivo '+i+' ('+a.nombre+')?')) return;
+  ocupado = true; $('s'+i).classList.add('subiendo'); msg('Borrando…');
+  try { var d = await llamar(null, {api:'borrar', s:TOK, id:a.id}); pintar(d.archivos); msg('Archivo '+i+' borrado.','ok'); }
+  catch(e){ msg(e.message,'err'); var s=$('s'+i); if(s) s.classList.remove('subiendo'); }
+  ocupado = false;
+}
+
+$('sel').onchange=function(){ if(this.files[0]) subir(this.files[0], slotActual); };
+
+if (VIS) visor(); else if (TOK) cliente(); else error('Link incompleto. Revisa el correo que te enviamos.');
+</script>
+</body>
+</html>
