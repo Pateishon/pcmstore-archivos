@@ -56,7 +56,7 @@
 <body>
  <div class="marca">PCM STORE</div>
  <div id="app"><div class="cargando">Cargando…</div></div>
- <footer><a href="https://www.pcmstore.cl">www.pcmstore.cl</a></footer>
+ <footer><a href="?recuperar=1">¿Perdiste tu link?</a> · <a href="https://www.pcmstore.cl">www.pcmstore.cl</a></footer>
  <input type="file" id="sel" accept="application/pdf,image/jpeg,.pdf,.jpg,.jpeg" hidden>
 
 <script>
@@ -70,14 +70,31 @@ var MAX = 5, MAXMB = 10, archivos = [], ocupado = false, slotActual = 0;
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function msg(t,c){var m=$('msg'); if(!m) return; m.className=c||'mut'; m.textContent=t}
-function error(t){ $('app').innerHTML = '<div class="sec"><div class="err">'+esc(t)+'</div></div>'; }
+function renovar(d){ return '<a class="btn" style="margin-top:12px" href="'+esc(d.renovar)+'">Renovar por 1 año</a><div class="mut" style="margin-top:8px">Compra con el mismo correo o escribe tu código '+esc(d.id)+'.</div>'; }
+function error(t, d){ $('app').innerHTML = '<div class="sec"><div class="err">'+esc(t)+'</div>'+(d&&d.renovar?renovar(d):'<a class="btn" style="margin-top:12px" href="?recuperar=1">¿Perdiste tu link?</a>')+'</div>'; }
+
+/* ---------- ¿perdiste tu link? ---------- */
+function recuperar(){
+  $('app').innerHTML = '<h1>¿Perdiste tu link?</h1><form class="sec" id="frec">' +
+    '<div style="margin-bottom:12px"><b>Escribe el mismo correo que ingresaste al momento de la compra.</b> Ahí te enviaremos tu link. Con otro correo no te va a llegar.</div>' +
+    '<label for="mail">Correo de la compra</label><input id="mail" type="email" required autocomplete="email" placeholder="nombre@correo.cl">' +
+    '<button id="brec">Enviarme mi link</button><div id="msg" class="mut" style="margin-top:10px"></div></form>';
+  $('frec').onsubmit = async function(ev){
+    ev.preventDefault(); $('brec').disabled = true; msg('Enviando…');
+    try {
+      await llamar(null, {api:'recuperar', email:$('mail').value});
+      msg('Listo. Si ese es el correo de tu compra, tu link llegará en unos minutos. Revisa también la carpeta de spam. Si no llega, comprueba que sea el mismo correo de la compra.','ok');
+    } catch(e){ msg(e.message,'err'); }
+    $('brec').disabled = false;
+  };
+}
 
 async function llamar(params, cuerpo){
   var r = cuerpo
     ? await fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(cuerpo), redirect:'follow'})
     : await fetch(API + '?' + new URLSearchParams(params), {redirect:'follow'});
   var d = await r.json();
-  if (!d.ok) throw new Error(d.error || 'Error');
+  if (!d.ok) { var e = new Error(d.error || 'Error'); e.d = d; throw e; }
   return d;
 }
 
@@ -94,7 +111,7 @@ async function visor(){
         '</div><div class="nom"><b>Archivo '+a.n+'</b> · '+esc(a.nombre)+'<div class="mut">Tocar para abrir</div></div></a>';
     });
     $('app').innerHTML = h + '</div>';
-  } catch(e){ error(e.message); }
+  } catch(e){ error(e.message, e.d); }
 }
 
 /* ---------- página del cliente (subir / gestionar) ---------- */
@@ -105,10 +122,11 @@ async function cliente(){
     $('app').innerHTML =
       '<h1>Hola '+esc(d.nombre)+' 👋</h1>' +
       '<div class="mut">Tienes '+MAX+' espacios. Sube un archivo PDF o JPG en cada uno (máx. '+MAXMB+' MB). Puedes volver a este link cuando quieras para cambiarlos.</div>' +
+      (d.vence ? '<div class="sec"><div>Suscripción '+esc(d.id)+' activa hasta el <b>'+esc(d.vence)+'</b></div>'+(d.dias<=30?renovar(d):'')+'</div>' : '') +
       '<div class="sec"><div class="cupo" id="cupo"></div><div class="barra"><div id="barra" style="width:0"></div></div></div>' +
       '<div id="slots"></div><div id="msg" class="mut" style="margin-top:10px"></div>';
     pintar(d.archivos);
-  } catch(e){ error(e.message); }
+  } catch(e){ error(e.message, e.d); }
 }
 
 function pintar(lista){
@@ -166,7 +184,7 @@ async function borrar(i){
 
 $('sel').onchange=function(){ if(this.files[0]) subir(this.files[0], slotActual); };
 
-if (VIS) visor(); else if (TOK) cliente(); else error('Link incompleto. Revisa el correo que te enviamos.');
+if (VIS) visor(); else if (TOK) cliente(); else recuperar();
 </script>
 </body>
 </html>
